@@ -26,17 +26,19 @@
     position:sticky; top:0; z-index:50;
     background:var(--ink); color:var(--paper);
     padding:18px 24px;
-    display:flex; flex-wrap:wrap; gap:18px; align-items:flex-end;
-    box-shadow:0 4px 14px rgba(0,0,0,.25);
+    display:grid; grid-template-columns: auto 1fr auto; align-items:center;
+    gap:18px; box-shadow:0 4px 14px rgba(0,0,0,.25);
     font-family: 'Helvetica Neue', Arial, sans-serif;
   }
   .toolbar h1{
     font-family:'Georgia',serif;
-    font-size:20px; letter-spacing:.06em; margin:0 24px 0 0;
+    font-size:34px; letter-spacing:.08em; margin:0;
     text-transform:uppercase; font-weight:700;
     border-right:1px solid rgba(255,255,255,.25);
     padding-right:24px;
   }
+  .center-controls{ display:flex; gap:18px; justify-content:center; align-items:center; }
+  .toolbar .actions{ display:flex; gap:12px; align-items:center; }
   .field{display:flex; flex-direction:column; gap:4px;}
   .field label{font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:#cfc9ba;}
   .field select, .field input{
@@ -57,6 +59,7 @@
 
   /* ---------- Contenedor de cartones ---------- */
   .sheet-wrap{ padding:28px; max-width:1000px; margin:0 auto; }
+  .sheet-wrap{ padding:0; }
   .empty-state{
     text-align:center; padding:80px 20px; color:#8b8577;
     font-family:'Helvetica Neue', Arial, sans-serif;
@@ -64,13 +67,13 @@
   .empty-state .big{font-size:15px; letter-spacing:.05em; text-transform:uppercase;}
 
   .page{
-    background:var(--panel);
+    background:#000; /* marco negro entre cartillas */
     width:210mm; min-height:297mm;
     margin:0 auto 24px;
-    padding:10mm;
+    padding:12px; /* marco exterior negro */
     box-shadow:0 2px 14px rgba(0,0,0,.15);
     display:grid;
-    gap:6mm;
+    gap:8px; /* separación negra entre cartillas */
   }
   /* densidad de cartones por hoja: ajusta tipografia para que quepan bien */
   .page[data-count="1"] table.grid td{height:16mm; font-size:18mm;}
@@ -82,22 +85,25 @@
   .page[data-count="12"] table.grid td{height:4mm; font-size:6mm;}
 
   .card{
-    border:12px solid #000;
-    border-radius:10px;
-    padding:6mm 6mm 5mm;
+    border:0; /* sin borde para que queden pegadas */
+    border-radius:0;
+    padding:0; /* sin espacio interior */
     display:flex; flex-direction:column;
     position:relative;
-    background: #fff;
+    background:#fff;
+    height:100%; /* ocupar toda la celda de la rejilla */
+    margin:0;
   }
   .card-head{
     display:flex; justify-content:space-between; align-items:baseline;
-    margin-bottom:2mm; font-family:'Helvetica Neue', Arial, sans-serif;
+    margin:0; font-family:'Helvetica Neue', Arial, sans-serif;
+    padding:0; background:#000; /* cabezal BINGO negro dentro de la tarjeta */
   }
   .card-head .title{ display:none; }
   .card-head .num{font-size:10px; color:#8b8577;}
 
   table.grid{
-    border-collapse:collapse; width:100%; table-layout:fixed; flex:1;
+    border-collapse:collapse; width:100%; table-layout:fixed; flex:1; height:100%;
   }
   table.grid th{
     font-family:'Impact','Arial Black','Helvetica Neue',sans-serif; font-weight:900;
@@ -117,6 +123,12 @@
     box-sizing:border-box;
     font-family: 'Impact','Arial Black', sans-serif;
   }
+
+  /* Hacer que la tabla ocupe el espacio disponible dentro de la tarjeta */
+  .card > table.grid{ width:100%; height:100%; margin:0; border-spacing:0; }
+  .card > table.grid tbody { height:100%; }
+  .card > table.grid td, .card > table.grid th{ padding:0; }
+  .page > .card{ align-self:stretch; justify-self:stretch; }
   /* --- 75 bolas --- */
   table.b75 td.free{
     background:var(--free); padding:0;
@@ -154,37 +166,41 @@
 <body>
 
   <div class="toolbar">
-    <h1>Generador de Bingo</h1>
-
-    <div class="field">
-      <label for="tipo">Tipo de bingo</label>
-      <select id="tipo">
-        <option value="75">75 bolas (5×5, EE. UU.)</option>
-        <option value="90">90 bolas (3×9, clásico)</option>
-      </select>
+    <div>
+      <h1>Generador de Bingo</h1>
+      <div class="status" id="status"></div>
     </div>
 
-    <div class="field">
-      <label for="cantidad">Nº de cartones</label>
-      <input type="number" id="cantidad" value="100" min="1" max="500">
+    <div class="center-controls">
+      <div class="field">
+        <label for="tipo">Tipo de bingo</label>
+        <select id="tipo">
+          <option value="75">75 bolas (5×5, EE. UU.)</option>
+          <option value="90">90 bolas (3×9, clásico)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cantidad">Nº de cartones</label>
+        <input type="number" id="cantidad" value="100" min="1" max="500">
+      </div>
+      <div class="field">
+        <label for="porHoja">Cartones por hoja</label>
+        <select id="porHoja">
+          <option value="1">1 por hoja</option>
+          <option value="2">2 por hoja</option>
+          <option value="4" selected>4 por hoja</option>
+          <option value="6">6 por hoja</option>
+          <option value="8">8 por hoja</option>
+          <option value="9">9 por hoja</option>
+          <option value="12">12 por hoja</option>
+        </select>
+      </div>
     </div>
 
-    <div class="field">
-      <label for="porHoja">Cartones por hoja</label>
-      <select id="porHoja">
-        <option value="1">1 por hoja</option>
-        <option value="2">2 por hoja</option>
-        <option value="4" selected>4 por hoja</option>
-        <option value="6">6 por hoja</option>
-        <option value="8">8 por hoja</option>
-        <option value="9">9 por hoja</option>
-        <option value="12">12 por hoja</option>
-      </select>
+    <div class="actions">
+      <button class="btn btn-generate" id="btnGenerar">Generar cartones</button>
+      <button class="btn btn-print" id="btnImprimir">Exportar / Imprimir PDF</button>
     </div>
-
-    <button class="btn btn-generate" id="btnGenerar">Generar cartones</button>
-    <button class="btn btn-print" id="btnImprimir">Exportar / Imprimir PDF</button>
-    <span class="status" id="status"></span>
   </div>
 
   <div class="sheet-wrap" id="sheetWrap">
@@ -257,7 +273,7 @@ function buildCard75(){
 }
 function renderCard75(cols, index, total){
   let html = `<div class="card">
-    <div class="card-head"><span class="title">Bingo · 75 bolas</span><span class="num">Cartón Nº ${index}</span></div>
+    <div class="card-head"><span class="title">Bingo · 75 bolas</span></div>
     <table class="grid b75"><thead><tr>
       <th>B</th><th>I</th><th>N</th><th>G</th><th>O</th>
     </tr></thead><tbody>`;
@@ -274,7 +290,6 @@ function renderCard75(cols, index, total){
     html += '</tr>';
   }
   html += `</tbody></table>
-    <div class="card-foot"><span>${total} cartones · #${index}</span><span>75 bolas</span></div>
   </div>`;
   return html;
 }
@@ -327,7 +342,7 @@ function buildCard90(){
 function renderCard90(grid, index, total){
   const heads = ['1-9','10-19','20-29','30-39','40-49','50-59','60-69','70-79','80-90'];
   let html = `<div class="card">
-    <div class="card-head"><span class="title">Bingo · 90 bolas</span><span class="num">Cartón Nº ${index}</span></div>
+    <div class="card-head"><span class="title">Bingo · 90 bolas</span></div>
     <table class="grid b90"><thead><tr>`;
   heads.forEach(h=> html += `<th>${h}</th>`);
   html += `</tr></thead><tbody>`;
@@ -340,7 +355,6 @@ function renderCard90(grid, index, total){
     html += '</tr>';
   }
   html += `</tbody></table>
-    <div class="card-foot"><span>${total} cartones · #${index}</span><span>90 bolas</span></div>
   </div>`;
   return html;
 }
