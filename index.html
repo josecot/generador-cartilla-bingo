@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Generador de Cartones de Bingo</title>
+<style>
+  :root{
+    --ink:#1c1b19;
+    --paper:#faf7f0;
+    --panel:#ffffff;
+    --line:#d8d2c4;
+    --accent:#b3411e;   /* terracota oscuro / sello */
+    --accent2:#1f5f4a;  /* verde tintero */
+    --gold:#b98a2e;
+    --free:#efe7d3;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family: 'Georgia', 'Iowan Old Style', serif;
+    background:var(--paper);
+    color:var(--ink);
+  }
+  /* ---------- Barra de control (no se imprime) ---------- */
+  .toolbar{
+    position:sticky; top:0; z-index:50;
+    background:var(--ink); color:var(--paper);
+    padding:18px 24px;
+    display:flex; flex-wrap:wrap; gap:18px; align-items:flex-end;
+    box-shadow:0 4px 14px rgba(0,0,0,.25);
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+  }
+  .toolbar h1{
+    font-family:'Georgia',serif;
+    font-size:20px; letter-spacing:.06em; margin:0 24px 0 0;
+    text-transform:uppercase; font-weight:700;
+    border-right:1px solid rgba(255,255,255,.25);
+    padding-right:24px;
+  }
+  .field{display:flex; flex-direction:column; gap:4px;}
+  .field label{font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:#cfc9ba;}
+  .field select, .field input{
+    font-family:inherit; font-size:14px; padding:8px 10px;
+    border-radius:4px; border:1px solid #4a473f; background:#252420; color:var(--paper);
+    min-width:110px;
+  }
+  .btn{
+    font-family:'Helvetica Neue', Arial, sans-serif;
+    font-size:13px; font-weight:700; letter-spacing:.05em; text-transform:uppercase;
+    padding:10px 18px; border-radius:4px; border:none; cursor:pointer;
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:hover{transform:translateY(-1px);}
+  .btn-generate{background:var(--accent); color:#fff;}
+  .btn-print{background:var(--accent2); color:#fff;}
+  .status{font-size:12px; color:#a9a190; align-self:center;}
+
+  /* ---------- Contenedor de cartones ---------- */
+  .sheet-wrap{ padding:28px; max-width:1000px; margin:0 auto; }
+  .empty-state{
+    text-align:center; padding:80px 20px; color:#8b8577;
+    font-family:'Helvetica Neue', Arial, sans-serif;
+  }
+  .empty-state .big{font-size:15px; letter-spacing:.05em; text-transform:uppercase;}
+
+  .page{
+    background:var(--panel);
+    width:210mm; min-height:297mm;
+    margin:0 auto 24px;
+    padding:10mm;
+    box-shadow:0 2px 14px rgba(0,0,0,.15);
+    display:grid;
+    gap:6mm;
+  }
+  /* densidad de cartones por hoja: ajusta tipografia para que quepan bien */
+  .page[data-count="1"] table.grid td{height:16mm; font-size:18mm;}
+  .page[data-count="2"] table.grid td{height:13mm; font-size:14mm;}
+  .page[data-count="4"] table.grid td{height:9mm; font-size:12mm;}
+  .page[data-count="6"] table.grid td{height:7mm; font-size:10mm;}
+  .page[data-count="8"] table.grid td{height:5.5mm; font-size:8mm;}
+  .page[data-count="9"] table.grid td{height:5mm; font-size:7mm;}
+  .page[data-count="12"] table.grid td{height:4mm; font-size:6mm;}
+
+  .card{
+    border:12px solid #000;
+    border-radius:10px;
+    padding:6mm 6mm 5mm;
+    display:flex; flex-direction:column;
+    position:relative;
+    background: #fff;
+  }
+  .card-head{
+    display:flex; justify-content:space-between; align-items:baseline;
+    margin-bottom:2mm; font-family:'Helvetica Neue', Arial, sans-serif;
+  }
+  .card-head .title{ display:none; }
+  .card-head .num{font-size:10px; color:#8b8577;}
+
+  table.grid{
+    border-collapse:collapse; width:100%; table-layout:fixed; flex:1;
+  }
+  table.grid th{
+    font-family:'Impact','Arial Black','Helvetica Neue',sans-serif; font-weight:900;
+    background:#000; color:#fff;
+    font-size:40px; letter-spacing:.22em;
+    padding:8px 0; border:none; text-transform:uppercase;
+  }
+  table.grid td{
+    border:2px solid #000;
+    text-align:center; vertical-align:middle;
+    font-weight:900; color:#000;
+    height:9mm; background:#fff; padding:0;
+    display:table-cell;
+    white-space:nowrap;
+    line-height:1;
+    width:20%;
+    box-sizing:border-box;
+    font-family: 'Impact','Arial Black', sans-serif;
+  }
+  /* --- 75 bolas --- */
+  table.b75 td.free{
+    background:var(--free); padding:0;
+  }
+  table.b75 td.free .mary-wrap{
+    display:flex; align-items:center; justify-content:center;
+    width:100%; height:100%;
+  }
+  table.b75 td.free svg{ width:82%; height:82%; }
+  /* --- 90 bolas --- */
+  table.b90 td{height:8mm;}
+  table.b90 td.blank{background:repeating-linear-gradient(45deg, #f2efe6, #f2efe6 3px, #e9e4d6 3px, #e9e4d6 6px);} 
+  table.b90 th{font-size:28px;}
+
+  .card-foot{
+    margin-top:2mm; display:flex; justify-content:space-between;
+    font-family:'Helvetica Neue', Arial, sans-serif; font-size:8px; color:#a9a190;
+    letter-spacing:.04em; text-transform:uppercase;
+  }
+
+  /* ---------- Impresión ---------- */
+  @media print{
+    .toolbar, .empty-state{display:none !important;}
+    body{background:#fff;}
+    .sheet-wrap{padding:0; max-width:none;}
+    .page{
+      box-shadow:none; margin:0; width:210mm; height:297mm;
+      page-break-after:always;
+    }
+    .page:last-child{page-break-after:auto;}
+  }
+  @page{ size:A4; margin:0; }
+</style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <h1>Generador de Bingo</h1>
+
+    <div class="field">
+      <label for="tipo">Tipo de bingo</label>
+      <select id="tipo">
+        <option value="75">75 bolas (5×5, EE. UU.)</option>
+        <option value="90">90 bolas (3×9, clásico)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="cantidad">Nº de cartones</label>
+      <input type="number" id="cantidad" value="100" min="1" max="500">
+    </div>
+
+    <div class="field">
+      <label for="porHoja">Cartones por hoja</label>
+      <select id="porHoja">
+        <option value="1">1 por hoja</option>
+        <option value="2">2 por hoja</option>
+        <option value="4" selected>4 por hoja</option>
+        <option value="6">6 por hoja</option>
+        <option value="8">8 por hoja</option>
+        <option value="9">9 por hoja</option>
+        <option value="12">12 por hoja</option>
+      </select>
+    </div>
+
+    <button class="btn btn-generate" id="btnGenerar">Generar cartones</button>
+    <button class="btn btn-print" id="btnImprimir">Exportar / Imprimir PDF</button>
+    <span class="status" id="status"></span>
+  </div>
+
+  <div class="sheet-wrap" id="sheetWrap">
+    <div class="empty-state">
+      <div class="big">Aún no generaste cartones</div>
+      <p>Elige el tipo de bingo, la cantidad y presiona «Generar cartones».</p>
+    </div>
+  </div>
+
+<script>
+const sheetWrap = document.getElementById('sheetWrap');
+const statusEl = document.getElementById('status');
+
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+  return arr;
+}
+function sampleFromRange(min,max,count){
+  const pool=[];
+  for(let n=min;n<=max;n++) pool.push(n);
+  shuffle(pool);
+  return pool.slice(0,count).sort((a,b)=>a-b);
+}
+
+/* ---------- Icono Virgen Maria (SVG original, estilo iconografico) ---------- */
+function maryIconSVG(){
+  return `<div class="mary-wrap"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <!-- estrella superior -->
+    <path d="M50 4 L52.6 10.4 L59.5 10.9 L54.1 15.3 L56 22 L50 18.1 L44 22 L45.9 15.3 L40.5 10.9 L47.4 10.4 Z" fill="#b98a2e"/>
+    <!-- halo -->
+    <circle cx="50" cy="30" r="15" fill="#f7ecd0" stroke="#b98a2e" stroke-width="1.6"/>
+    <!-- manto / velo (forma ancha con hombros, base plana: no es un pin) -->
+    <path d="M38 24
+             C38 17 62 17 62 24
+             L70 46
+             C74 62 74 78 68 92
+             L32 92
+             C26 78 26 62 30 46
+             Z" fill="#1f5f4a"/>
+    <!-- manto interior mas claro -->
+    <path d="M50 24
+             C44 24 40 30 39 40
+             L36 92
+             L64 92
+             L61 40
+             C60 30 56 24 50 24
+             Z" fill="#2c7a5f"/>
+    <!-- rostro -->
+    <ellipse cx="50" cy="29" rx="8.5" ry="10" fill="#f2e2c8"/>
+    <!-- manos juntas en oracion -->
+    <path d="M50 58 C46 58 43 62 43 67 C43 70 46 72 50 72 C54 72 57 70 57 67 C57 62 54 58 50 58 Z" fill="#f2e2c8"/>
+    <line x1="50" y1="58" x2="50" y2="72" stroke="#c9b28c" stroke-width="0.8"/>
+  </svg></div>`;
+}
+
+/* ---------- Cartón de 75 bolas ---------- */
+function buildCard75(){
+  const cols = [
+    sampleFromRange(1,15,5),
+    sampleFromRange(16,30,5),
+    sampleFromRange(31,45,4), // N: 4 numeros + libre
+    sampleFromRange(46,60,5),
+    sampleFromRange(61,75,5)
+  ];
+  cols[2].splice(2,0,'FREE');
+  return cols; // array de 5 columnas x 5 filas
+}
+function renderCard75(cols, index, total){
+  let html = `<div class="card">
+    <div class="card-head"><span class="title">Bingo · 75 bolas</span><span class="num">Cartón Nº ${index}</span></div>
+    <table class="grid b75"><thead><tr>
+      <th>B</th><th>I</th><th>N</th><th>G</th><th>O</th>
+    </tr></thead><tbody>`;
+  for(let row=0; row<5; row++){
+    html += '<tr>';
+    for(let col=0; col<5; col++){
+      const v = cols[col][row];
+      if(v === 'FREE'){
+        html += `<td class="free">${maryIconSVG()}</td>`;
+      } else {
+        html += `<td>${v}</td>`;
+      }
+    }
+    html += '</tr>';
+  }
+  html += `</tbody></table>
+    <div class="card-foot"><span>${total} cartones · #${index}</span><span>75 bolas</span></div>
+  </div>`;
+  return html;
+}
+
+/* ---------- Cartón de 90 bolas ---------- */
+function buildCard90(){
+  // rangos por columna
+  const ranges = [
+    [1,9],[10,19],[20,29],[30,39],[40,49],
+    [50,59],[60,69],[70,79],[80,90]
+  ];
+  // 1) cuántos numeros por columna (suma 15, 1-3 cada una)
+  let colCounts = new Array(9).fill(1);
+  let remaining = 15 - 9; // 6 extra
+  while(remaining > 0){
+    const c = Math.floor(Math.random()*9);
+    if(colCounts[c] < 3){ colCounts[c]++; remaining--; }
+  }
+  // 2) asignar filas a cada columna (greedy por capacidad restante)
+  let rowCap = [5,5,5];
+  const order = [...Array(9).keys()];
+  shuffle(order); // orden aleatorio de columnas
+  // procesar en orden descendente de colCounts para reducir conflictos
+  order.sort((a,b)=> colCounts[b]-colCounts[a]);
+
+  const colRows = new Array(9).fill(null).map(()=>[]);
+  let ok = true;
+  for(const c of order){
+    const k = colCounts[c];
+    const rowsSorted = [0,1,2].slice().sort((a,b)=> rowCap[b]-rowCap[a]);
+    const chosen = rowsSorted.slice(0,k);
+    if(chosen.some(r=>rowCap[r] <= 0)){ ok=false; }
+    chosen.forEach(r=>{ rowCap[r]--; colRows[c].push(r); });
+  }
+  if(!ok || rowCap.some(r=>r!==0)){
+    return buildCard90(); // reintentar si no cuadró perfecto
+  }
+
+  // 3) números reales por columna, ordenados asc, mapeados a filas elegidas
+  const grid = Array.from({length:3}, ()=> new Array(9).fill(null));
+  for(let c=0;c<9;c++){
+    const k = colCounts[c];
+    if(k===0) continue;
+    const nums = sampleFromRange(ranges[c][0], ranges[c][1], k);
+    const rowsAsc = colRows[c].slice().sort((a,b)=>a-b);
+    rowsAsc.forEach((r,idx)=>{ grid[r][c] = nums[idx]; });
+  }
+  return grid; // 3 filas x 9 columnas, null = casilla en blanco
+}
+function renderCard90(grid, index, total){
+  const heads = ['1-9','10-19','20-29','30-39','40-49','50-59','60-69','70-79','80-90'];
+  let html = `<div class="card">
+    <div class="card-head"><span class="title">Bingo · 90 bolas</span><span class="num">Cartón Nº ${index}</span></div>
+    <table class="grid b90"><thead><tr>`;
+  heads.forEach(h=> html += `<th>${h}</th>`);
+  html += `</tr></thead><tbody>`;
+  for(let r=0;r<3;r++){
+    html += '<tr>';
+    for(let c=0;c<9;c++){
+      const v = grid[r][c];
+      html += v===null ? `<td class="blank"></td>` : `<td>${v}</td>`;
+    }
+    html += '</tr>';
+  }
+  html += `</tbody></table>
+    <div class="card-foot"><span>${total} cartones · #${index}</span><span>90 bolas</span></div>
+  </div>`;
+  return html;
+}
+
+// layout de columnas x filas segun cartones por hoja elegidos
+const LAYOUTS = {
+  1:  {cols:1, rows:1},
+  2:  {cols:1, rows:2},
+  4:  {cols:2, rows:2},
+  6:  {cols:2, rows:3},
+  8:  {cols:2, rows:4},
+  9:  {cols:3, rows:3},
+  12: {cols:3, rows:4}
+};
+
+function generar(){
+  const tipo = document.getElementById('tipo').value;
+  let cantidad = parseInt(document.getElementById('cantidad').value, 10);
+  if(!cantidad || cantidad < 1) cantidad = 1;
+  if(cantidad > 500) cantidad = 500;
+  const porHoja = parseInt(document.getElementById('porHoja').value, 10);
+  const layout = LAYOUTS[porHoja] || LAYOUTS[4];
+
+  statusEl.textContent = 'Generando...';
+
+  let cardsHtml = [];
+  for(let i=1;i<=cantidad;i++){
+    if(tipo === '75'){
+      cardsHtml.push(renderCard75(buildCard75(), i, cantidad));
+    } else {
+      cardsHtml.push(renderCard90(buildCard90(), i, cantidad));
+    }
+  }
+
+  // agrupar en hojas segun el layout elegido
+  let pagesHtml = '';
+  for(let i=0;i<cardsHtml.length;i+=porHoja){
+    const group = cardsHtml.slice(i,i+porHoja).join('');
+    pagesHtml += `<div class="page" data-count="${porHoja}" style="grid-template-columns:repeat(${layout.cols},1fr);grid-template-rows:repeat(${layout.rows},1fr);">${group}</div>`;
+  }
+  sheetWrap.innerHTML = pagesHtml;
+  statusEl.textContent = `${cantidad} cartones generados en ${Math.ceil(cantidad/porHoja)} hojas (${porHoja} por hoja).`;
+}
+
+document.getElementById('btnGenerar').addEventListener('click', generar);
+document.getElementById('btnImprimir').addEventListener('click', ()=>{
+  if(sheetWrap.querySelector('.page')){
+    window.print();
+  } else {
+    statusEl.textContent = 'Primero genera los cartones.';
+  }
+});
+</script>
+</body>
+</html>
